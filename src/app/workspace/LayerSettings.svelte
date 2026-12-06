@@ -27,7 +27,8 @@
 
   const line = $derived(layer.line ?? DEFAULT_LINE_SETTINGS);
   const fill = $derived(layer.fill ?? DEFAULT_FILL_SETTINGS);
-  const image = $derived(layer.image ?? DEFAULT_IMAGE_SETTINGS);
+  // Spread defaults so a project saved before scan angle or cross-hatch still shows 0° and off.
+  const image = $derived({ ...DEFAULT_IMAGE_SETTINGS, ...layer.image });
   const maxRate = $derived(
     machine.limits?.maxRateX && machine.limits?.maxRateY
       ? Math.min(machine.limits.maxRateX, machine.limits.maxRateY)
@@ -235,6 +236,18 @@
         step={0.5}
         onchange={(v, l) => setImage({ overscan: v }, l, 'overscan')}
       />
+      <NumberField
+        label="Angle"
+        hint="Direction of the scan lines. 0° runs them horizontally, 90° from bottom to top"
+        unit="°"
+        decimals={1}
+        value={image.scanAngle}
+        min={0}
+        max={180}
+        step={1}
+        onchange={(v, l) => setImage({ scanAngle: v }, l, 'angle')}
+        testid="image-angle"
+      />
     {/if}
   </div>
 
@@ -292,22 +305,6 @@
         onchange={(v, l) => setImage({ gamma: v }, l, 'gamma')}
       />
     </div>
-    {#if scan}
-      <div class="segmented small" role="group" aria-label="Scan direction">
-        <button
-          type="button"
-          aria-pressed={image.scanAngle === 0}
-          title="Scan lines run left to right"
-          onclick={() => setImage({ scanAngle: 0 }, false, 'scan')}>Horizontal</button
-        >
-        <button
-          type="button"
-          aria-pressed={image.scanAngle === 90}
-          title="Scan lines run bottom to top"
-          onclick={() => setImage({ scanAngle: 90 }, false, 'scan')}>Vertical</button
-        >
-      </div>
-    {/if}
     <div class="toggles">
       {#if scan}
         <Toggle
@@ -315,6 +312,12 @@
           hint="Burns on the way back too. Faster, with slight line offsets on some machines"
           checked={image.bidirectional}
           onchange={(c) => setImage({ bidirectional: c }, false, 'bidi')}
+        />
+        <Toggle
+          label="Cross-hatch"
+          hint="Adds a second pass turned 90°, for a denser, more even engrave"
+          checked={image.crossHatch}
+          onchange={(c) => setImage({ crossHatch: c }, false, 'hatch')}
         />
       {/if}
       <Toggle

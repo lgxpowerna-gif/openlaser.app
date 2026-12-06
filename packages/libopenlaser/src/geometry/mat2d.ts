@@ -90,6 +90,17 @@ export function isRotated(m: Mat2D, epsilon = 1e-9): boolean {
   return Math.abs(m[1]) > epsilon || Math.abs(m[2]) > epsilon;
 }
 
+/**
+ * True when the columns of the linear part are not perpendicular, so the transform cannot be
+ * written as translate · rotate · scale. Mirroring (a negative scale) is not skew.
+ */
+export function isSkewed(m: Mat2D, epsilon = 1e-6): boolean {
+  const [a, b, c, d] = m;
+  const scale = Math.hypot(a, b) * Math.hypot(c, d);
+  if (!(scale > 0)) return false;
+  return Math.abs(a * c + b * d) > epsilon * scale;
+}
+
 export function transformRect(m: Mat2D, r: Rect): Rect {
   const corners = [
     apply(m, { x: r.minX, y: r.minY }),

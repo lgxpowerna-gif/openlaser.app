@@ -75,7 +75,7 @@ export interface Toolpath {
 export type CamWarningCode =
   | 'out-of-bounds'
   | 'speed-exceeds-max'
-  | 'rotated-image'
+  | 'skewed-image'
   | 'empty-job'
   | 'missing-asset'
   | 'open-path-fill'

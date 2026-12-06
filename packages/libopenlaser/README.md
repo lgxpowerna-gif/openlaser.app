@@ -8,7 +8,7 @@ Laser engraving and cutting in the browser, as a library. Import or draw a desig
 libopenlaser powers [openlaser](https://openlaser.app), the laser app that runs in a browser tab.
 
 - **Machines**: GRBL lasers over USB, LaserPecker engravers over Bluetooth or USB, and Ruida CO₂ controllers through exported `.rd` files.
-- **CAM**: cut lines with kerf offset, hatched fills, and dithered or grayscale image engraving, compiled to G-code or each controller's own format.
+- **CAM**: cut lines with kerf offset, hatched fills, and dithered or grayscale image engraving at any scan angle (rotated photos included), compiled to G-code or each controller's own format.
 - **Design**: SVG, DXF, image and G-code import, Google Fonts text outlines (with HarfBuzz for Bangla and other complex scripts), parametric shapes and bitmap tracing.
 - **Data**: nearly 80 machine presets, 1,300+ material presets, and the `.olaser` project format.
 - **No hardware needed** to build and test: virtual GRBL and LaserPecker devices answer like the real ones.

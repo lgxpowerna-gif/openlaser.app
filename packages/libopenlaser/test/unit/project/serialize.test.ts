@@ -82,6 +82,64 @@ describe('project serialization', () => {
     await expect(deserializeProject(new TextEncoder().encode(json))).rejects.toThrow(/newer version/);
   });
 
+  it('opens an image layer saved without a scan angle as horizontal', async () => {
+    const { assets: _assets, ...project } = sampleProject();
+    project.layers[0] = {
+      ...project.layers[0],
+      mode: 'image',
+      image: {
+        dpi: 254,
+        algorithm: 'floyd-steinberg',
+        threshold: 128,
+        brightness: 0,
+        contrast: 0,
+        gamma: 1,
+        invert: false,
+        bidirectional: true,
+        overscan: 2.5,
+        passThrough: false,
+      } as never,
+    };
+    const json = JSON.stringify({
+      format: 'openlaser-project',
+      version: 1,
+      project,
+      assets: [{ id: 'a1', mime: 'image/png', name: 'photo.png', base64: btoa('abc') }],
+    });
+    const restored = await deserializeProject(new TextEncoder().encode(json));
+    expect(restored.layers[0].image).toMatchObject({ scanAngle: 0, crossHatch: false, dpi: 254 });
+  });
+
+  it('keeps a stored scan angle', async () => {
+    const { assets: _assets, ...project } = sampleProject();
+    project.layers[0] = {
+      ...project.layers[0],
+      mode: 'image',
+      image: {
+        dpi: 300,
+        algorithm: 'atkinson',
+        threshold: 128,
+        brightness: 0,
+        contrast: 0,
+        gamma: 1,
+        invert: false,
+        bidirectional: false,
+        overscan: 1,
+        scanAngle: 45,
+        crossHatch: true,
+        passThrough: false,
+      },
+    };
+    const json = JSON.stringify({
+      format: 'openlaser-project',
+      version: 1,
+      project,
+      assets: [{ id: 'a1', mime: 'image/png', name: 'photo.png', base64: btoa('abc') }],
+    });
+    const restored = await deserializeProject(new TextEncoder().encode(json));
+    expect(restored.layers[0].image).toMatchObject({ scanAngle: 45, crossHatch: true, dpi: 300 });
+  });
+
   it('rejects files that are not projects', async () => {
     await expect(deserializeProject(new TextEncoder().encode('{"hello":1}'))).rejects.toBeInstanceOf(
       ProjectFileError,

@@ -4,6 +4,7 @@ import {
   decompose,
   invert,
   isRotated,
+  isSkewed,
   multiply,
   rotation,
   scaling,
@@ -41,6 +42,12 @@ describe('mat2d', () => {
   it('detects rotation', () => {
     expect(isRotated(scaling(2, 3))).toBe(false);
     expect(isRotated(rotation(10))).toBe(true);
+  });
+
+  it('detects skew and not a rotated or mirrored scale', () => {
+    expect(isSkewed(rotation(45))).toBe(false);
+    expect(isSkewed(multiply(rotation(30), scaling(2, -3)))).toBe(false);
+    expect(isSkewed([1, 0, 0.4, 1, 0, 0])).toBe(true);
   });
 
   it('transforms rect bounds', () => {

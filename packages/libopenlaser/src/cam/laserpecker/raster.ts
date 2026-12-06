@@ -3,12 +3,12 @@
  * pipeline at the device's resolution; line and fill layers are drawn from their toolpaths. The
  * device burns the whole bitmap at one power, so layer powers do not carry over.
  */
-import { isRotated } from '../../geometry/mat2d';
+import { apply, invert, isRotated, isSkewed, transformRect, unionRect } from '../../geometry/mat2d';
 import type { ImageObject, ImageSettings, MachineProfile } from '../../project/types';
 import { compileJob } from '../compile';
 import { layerJobObjects, outputLayers } from '../objects';
 import { DEFAULT_IMAGE_SETTINGS } from '../raster/defaults';
-import { processRaster } from '../raster/pipeline';
+import { gridSize, processRaster } from '../raster/pipeline';
 import type { CamWarning, CompileInput, Rect, RasterSource } from '../types';
 
 export interface JobBitmap {
@@ -64,7 +64,21 @@ export function rasterizeJob(input: CompileInput, dpi: number): RasterizeResult 
 
   const scale = dpi / 25.4;
   const map = toDeviceFrame(input.profile);
-  const bounds = deviceRect(plan.bounds, map);
+  // Scan chords sit inside pixels. A rotated photo's corners can fall just outside those chords;
+  // include the photo's quad so the bitmap is not cropped. Upright photos already span their burn.
+  let coverage = plan.bounds;
+  for (const layer of outputLayers(project)) {
+    if (layer.mode !== 'image') continue;
+    for (const object of layerJobObjects(project, layer)) {
+      if (object.kind !== 'image' || !isRotated(object.transform) || isSkewed(object.transform)) continue;
+      const next = unionRect(
+        coverage,
+        transformRect(object.transform, { minX: 0, minY: 0, maxX: object.width, maxY: object.height }),
+      );
+      if (next) coverage = next;
+    }
+  }
+  const bounds = deviceRect(coverage ?? plan.bounds, map);
   const left = Math.max(0, Math.floor(bounds.minX * scale));
   const top = Math.max(0, Math.floor(bounds.minY * scale));
   const width = Math.max(1, Math.ceil(bounds.maxX * scale) - left);
@@ -84,8 +98,10 @@ export function rasterizeJob(input: CompileInput, dpi: number): RasterizeResult 
     imageLayers.add(layer.id);
     for (const object of layerJobObjects(project, layer)) {
       const source = object.kind === 'image' ? input.assets.get(object.assetId) : undefined;
-      if (object.kind !== 'image' || !source || isRotated(object.transform)) continue;
-      paintImage(object, source, layer.image ?? DEFAULT_IMAGE_SETTINGS, { scale, map, set });
+      if (object.kind !== 'image' || !source || isSkewed(object.transform)) continue;
+      const settings = layer.image ?? DEFAULT_IMAGE_SETTINGS;
+      if (isRotated(object.transform)) paintTransformed(object, source, settings, { scale, map, set });
+      else paintImage(object, source, settings, { scale, map, set });
     }
   }
 
@@ -138,6 +154,50 @@ function paintImage(
     for (let c = 0; c < cols; c++) {
       if (levels[r * cols + c] === 0) continue;
       set(x0 + (mirrorX ? cols - 1 - c : c), y0 + (mirrorY ? rows - 1 - r : r));
+    }
+  }
+}
+
+/**
+ * Rotated (and mirrored-and-rotated) photos: each device pixel whose centre falls inside the image
+ * takes that image pixel. Scan angle does not apply — the device burns this bitmap in its own order.
+ * Skewed photos are not painted; the compiler's blocking warning is what the user sees.
+ */
+function paintTransformed(
+  object: ImageObject,
+  source: RasterSource,
+  settings: ImageSettings,
+  { scale, map, set }: Painter,
+): void {
+  const inv = invert(object.transform);
+  if (!inv || source.width <= 0 || source.height <= 0) return;
+  const [a, b, c, d] = object.transform;
+  const edgeW = Math.hypot(a, b) * object.width;
+  const edgeH = Math.hypot(c, d) * object.height;
+  const { cols, rows } = gridSize(edgeW, edgeH, 25.4 * scale);
+  if (cols <= 0 || rows <= 0) return;
+  const algorithm = settings.algorithm === 'grayscale' ? 'floyd-steinberg' : settings.algorithm;
+  const levels = processRaster(source, cols, rows, { ...settings, algorithm });
+  const rect = transformRect(object.transform, { minX: 0, minY: 0, maxX: object.width, maxY: object.height });
+  const corners = [
+    map(rect.minX, rect.minY),
+    map(rect.maxX, rect.minY),
+    map(rect.maxX, rect.maxY),
+    map(rect.minX, rect.maxY),
+  ];
+  const x0 = Math.floor(Math.min(...corners.map((p) => p.x)) * scale);
+  const x1 = Math.ceil(Math.max(...corners.map((p) => p.x)) * scale);
+  const y0 = Math.floor(Math.min(...corners.map((p) => p.y)) * scale);
+  const y1 = Math.ceil(Math.max(...corners.map((p) => p.y)) * scale);
+  for (let py = y0; py < y1; py++) {
+    for (let px = x0; px < x1; px++) {
+      const bed = map((px + 0.5) / scale, (py + 0.5) / scale);
+      const obj = apply(inv, bed);
+      if (obj.x < 0 || obj.y < 0 || obj.x >= object.width || obj.y >= object.height) continue;
+      const col = Math.min(cols - 1, Math.floor((obj.x / object.width) * cols));
+      const row = Math.min(rows - 1, Math.floor(((object.height - obj.y) / object.height) * rows));
+      if (levels[row * cols + col] === 0) continue;
+      set(px, py);
     }
   }
 }

@@ -161,9 +161,10 @@ export const TOUR_STEPS: TourStep[] = [
       { icon: Grid3x3, text: 'Floyd–Steinberg, Atkinson, Jarvis, Stucki, Bayer, threshold, grayscale' },
       { icon: SunMedium, text: 'Brightness, contrast, gamma and invert' },
       { icon: ArrowLeftRight, text: 'Bidirectional scanning with overscan' },
+      { icon: RotateCw, text: 'Scan at any angle with cross-hatch, and rotate the photo on the bed' },
       { icon: WandSparkles, text: 'Trace logos and photos into clean vectors to cut or engrave' },
     ],
-    features: ['image-mode', 'dithering', 'image-adjustments', 'image-trace'],
+    features: ['image-mode', 'image-angle', 'dithering', 'image-adjustments', 'image-trace'],
   },
   {
     id: 'text-shapes',

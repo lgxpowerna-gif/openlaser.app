@@ -15,5 +15,6 @@ export const DEFAULT_IMAGE_SETTINGS: Readonly<ImageSettings> = Object.freeze({
   bidirectional: true,
   overscan: 2.5,
   scanAngle: 0,
+  crossHatch: false,
   passThrough: false,
 });

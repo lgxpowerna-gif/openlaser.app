@@ -3,6 +3,7 @@
  * base64 assets is also accepted on open, for hand-written or debug files.
  */
 import { strFromU8, strToU8, unzipSync, zipSync, type Zippable } from 'fflate';
+import { normalizeScanAngle } from '../cam/raster/settings';
 import { PROJECT_SCHEMA_VERSION } from './factory';
 import { migrateProject } from './migrations';
 import type { Asset, Project } from './types';
@@ -132,5 +133,22 @@ export async function deserializeProject(bytes: Uint8Array): Promise<Project> {
       `This project was saved by a newer version of openlaser (schema ${version}). Update the app to open it.`,
     );
   }
-  return migrateProject({ ...manifest.project, version, assets } as Project);
+  return normalizeLoadedImages(migrateProject({ ...manifest.project, version, assets } as Project));
+}
+
+/**
+ * Older projects omit `scanAngle` and `crossHatch`. They open as a horizontal scan with no second
+ * pass. Present values are kept, folded into 0–180° when the angle is outside that range.
+ */
+function normalizeLoadedImages(project: Project): Project {
+  let changed = false;
+  const layers = project.layers.map((layer) => {
+    if (!layer.image) return layer;
+    const scanAngle = normalizeScanAngle(layer.image.scanAngle);
+    const crossHatch = layer.image.crossHatch === true;
+    if (layer.image.scanAngle === scanAngle && layer.image.crossHatch === crossHatch) return layer;
+    changed = true;
+    return { ...layer, image: { ...layer.image, scanAngle, crossHatch } };
+  });
+  return changed ? { ...project, layers } : project;
 }

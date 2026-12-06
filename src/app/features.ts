@@ -29,6 +29,7 @@ export const NOTABLE_FEATURES = [
   'line-mode',
   'fill-mode',
   'image-mode',
+  'image-angle',
   'dithering',
   'image-adjustments',
   'image-trace',

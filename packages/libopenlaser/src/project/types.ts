@@ -92,7 +92,13 @@ export interface ImageSettings {
   bidirectional: boolean;
   /** mm */
   overscan: number;
-  scanAngle: 0 | 90;
+  /**
+   * Degrees, 0–180, counter-clockwise from +X in bed space. 0 scans horizontally. Missing on
+   * projects saved before scan angle was stored; those open as 0.
+   */
+  scanAngle: number;
+  /** Second pass at scanAngle + 90°. Missing on older projects; those open as off. */
+  crossHatch: boolean;
   /** Treat the image as pre-dithered, no processing. */
   passThrough: boolean;
 }
