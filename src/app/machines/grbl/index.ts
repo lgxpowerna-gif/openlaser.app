@@ -35,7 +35,7 @@ export const grblAdapter: MachineAdapter = {
   label: 'GRBL',
   tag: '',
   profileDefaults: {},
-  capabilities: { jobOrigin: true, console: true, gcode: true, scanSettings: true },
+  capabilities: { jobOrigin: true, console: true, gcode: true, scanSettings: true, jog: true },
   exportLabel: 'Export G-code',
   exportJob: exportGcode,
   live: {

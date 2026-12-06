@@ -40,6 +40,7 @@ import Scan from '@lucide/svelte/icons/scan';
 import Gauge from '@lucide/svelte/icons/gauge';
 import OctagonX from '@lucide/svelte/icons/octagon-x';
 import Crosshair from '@lucide/svelte/icons/crosshair';
+import LocateFixed from '@lucide/svelte/icons/locate-fixed';
 import Ghost from '@lucide/svelte/icons/ghost';
 import Terminal from '@lucide/svelte/icons/terminal';
 import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
@@ -244,6 +245,7 @@ export const TOUR_STEPS: TourStep[] = [
     art: 'machine',
     points: [
       { icon: Crosshair, text: 'Jog pad with 0.1 to 50 mm steps, Home and Set origin' },
+      { icon: LocateFixed, text: 'Go here moves the head to a click or typed point, laser off' },
       {
         icon: Terminal,
         text: 'Console shows every line to and from the laser, with history and log download',
@@ -252,7 +254,15 @@ export const TOUR_STEPS: TourStep[] = [
       { icon: RotateCw, text: 'Rotary and slide setups switch the work area and mode' },
       { icon: Zap, text: 'Two-laser machines: each layer picks its laser' },
     ],
-    features: ['jog-home', 'console', 'console-panel', 'device-settings', 'rotary', 'laser-sources'],
+    features: [
+      'jog-home',
+      'go-here',
+      'console',
+      'console-panel',
+      'device-settings',
+      'rotary',
+      'laser-sources',
+    ],
   },
   {
     id: 'files',
@@ -274,7 +284,7 @@ export const TOUR_STEPS: TourStep[] = [
     body: 'The laser fires only when you start a job.',
     art: 'safety',
     points: [
-      { icon: ShieldCheck, text: 'Laser off while jogging and framing' },
+      { icon: ShieldCheck, text: 'Laser off while jogging, framing and Go here' },
       { icon: ListChecks, text: 'A visual pre-flight check before every job' },
       { icon: Siren, text: 'Alarms explained with what to do next' },
     ],

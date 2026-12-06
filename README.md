@@ -35,7 +35,7 @@ openlaser designs, previews and runs jobs on GRBL laser engravers and cutters. O
 - **Exact placement** with X, Y, W, H and angle fields, a 9-point anchor, and smart guides that snap dragged art to other objects and the bed.
 - **Preview** every burn and travel move, scrub through the job, and see a time estimate.
 - **Run jobs** with framing (once or looping, laser off or at low power), a visual pre-flight check, pause, resume, live speed and power overrides, and a Stop button that is always on screen (Esc works too).
-- **Machine control**: jog pad, homing, set origin, alarm help, an always-visible console of every line sent and received, and a `$$` settings editor with backup and restore.
+- **Machine control**: jog pad, homing, set origin, Go here (click the bed or type X and Y; the head moves with the laser off), alarm help, an always-visible console of every line sent and received, and a `$$` settings editor with backup and restore.
 - **70+ machine presets** from Ortur, Sculpfun, Atomstack, Two Trees, Creality and more, with automatic detection when you connect.
 - **CO₂ lasers**: tubes on GRBL boards connect over USB at constant power; Ruida machines (Thunder, Aeon, OMTech and others) get `.rd` job files to run from a USB stick.
 - **LaserPecker engravers** over Bluetooth straight from the browser, or USB. See [LaserPecker](#laserpecker).

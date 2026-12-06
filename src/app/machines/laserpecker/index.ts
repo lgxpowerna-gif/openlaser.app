@@ -29,7 +29,7 @@ export const laserPeckerAdapter: MachineAdapter = {
     speedUnit: 'depth',
     supportsAirAssist: false,
   },
-  capabilities: { jobOrigin: false, console: false, gcode: false, scanSettings: false },
+  capabilities: { jobOrigin: false, console: false, gcode: false, scanSettings: false, jog: false },
   exportLabel: 'Export G-code',
   exportJob: exportGcode,
   live: {

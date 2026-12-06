@@ -13,6 +13,7 @@
   import MachineSwitcher from './MachineSwitcher.svelte';
   import AccessoryPicker from './AccessoryPicker.svelte';
   import { coord } from '../lib/format';
+  import GoHere from './GoHere.svelte';
 
   /** The connected machine's panel, else the selected machine's. */
   const adapter = $derived(shownAdapter());
@@ -41,6 +42,10 @@
     <ErrorBoundary name="Setup" compact><AccessoryPicker /></ErrorBoundary>
 
     <ErrorBoundary name={adapter.label} compact><adapter.panel /></ErrorBoundary>
+
+    {#if adapter.capabilities.jog}
+      <ErrorBoundary name="Go here" compact><GoHere /></ErrorBoundary>
+    {/if}
 
     {#if jobSettings && !running && adapter.capabilities.jobOrigin}
       <div class="origin-block" data-testid="job-origin">

@@ -4,9 +4,11 @@
  * except Esc during a job: Stop must be instant wherever focus is.
  */
 import { isTypingTarget, matches, ownsArrowKeys } from './lib/keys';
+import { canGoToPoint } from './lib/go-here';
 import { editor } from './state/editor.svelte';
 import { canvas } from './state/canvas.svelte';
-import { connectedSession } from './machines/registry';
+import { machine } from './state/machine.svelte';
+import { connectedSession, shownAdapter } from './machines/registry';
 import { route } from './state/route.svelte';
 import { currentBed } from './state/work-area';
 import { ui } from './state/ui.svelte';
@@ -46,7 +48,29 @@ export const SHORTCUTS: Shortcut[] = [
     group: 'Machine',
     global: true,
     when: () => connectedSession()?.canStop ?? false,
-    run: () => void connectedSession()?.stop(),
+    run: () => {
+      machine.setGoHere(false);
+      void connectedSession()?.stop();
+    },
+  },
+  {
+    keys: ['Escape'],
+    label: 'Leave Go here',
+    group: 'Machine',
+    when: () => machine.goHere,
+    run: () => machine.setGoHere(false),
+  },
+  {
+    keys: ['G'],
+    label: 'Go here',
+    group: 'Machine',
+    when: () =>
+      canGoToPoint({
+        connected: machine.connected,
+        jobActive: machine.jobActive,
+        canJog: shownAdapter().capabilities.jog,
+      }),
+    run: () => machine.setGoHere(!machine.goHere),
   },
 
   { keys: ['Mod+N'], label: 'New project', group: 'File', run: () => actions.newProject() },
