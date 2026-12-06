@@ -19,6 +19,7 @@
   {#if canvas.cursor}
     <span class="mono">Cursor {canvas.cursor.x.toFixed(1)}, {canvas.cursor.y.toFixed(1)} mm</span>
   {/if}
+  {#if machine.goHere}<span>Go here</span>{/if}
   <span class="spacer"></span>
   {#if machine.connected}
     {#if laserMode !== undefined}

@@ -14,5 +14,9 @@ describe('canvas tools', () => {
     expect(cursorFor({ drag: null, panning: false, tool: 'rect', handle: null })).toBe('crosshair');
     expect(cursorFor({ drag: null, panning: false, tool: 'select', handle: 'ne' })).toBe('nesw-resize');
     expect(cursorFor({ drag: 'move', panning: false, tool: 'select', handle: null })).toBe('move');
+    expect(cursorFor({ drag: null, panning: false, tool: 'select', handle: 'ne', aiming: true })).toBe(
+      'crosshair',
+    );
+    expect(cursorFor({ drag: null, panning: true, tool: 'select', handle: null, aiming: true })).toBe('grab');
   });
 });

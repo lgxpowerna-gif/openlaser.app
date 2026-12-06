@@ -71,6 +71,8 @@ export interface MachineCapabilities {
    * apply. Off for machines that draw the job as one bitmap at their own resolution.
    */
   scanSettings: boolean;
+  /** The head can jog and Go here can send it to a point. Off for machines that only run whole jobs. */
+  jog: boolean;
 }
 
 export interface MachineAdapter {

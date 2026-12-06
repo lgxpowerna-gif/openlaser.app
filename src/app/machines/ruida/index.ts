@@ -9,7 +9,7 @@ export const ruidaAdapter: MachineAdapter = {
   label: 'Ruida',
   tag: 'Ruida',
   profileDefaults: { originCorner: 'tr' },
-  capabilities: { jobOrigin: false, console: false, gcode: false, scanSettings: true },
+  capabilities: { jobOrigin: false, console: false, gcode: false, scanSettings: true, jog: false },
   exportLabel: 'Export .rd',
   exportJob: exportRuida,
   live: null,

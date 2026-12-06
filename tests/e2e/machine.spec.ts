@@ -3,6 +3,30 @@ import { connectVirtual, dragOnCanvas, newProject, prepare } from './helpers';
 
 test.beforeEach(async ({ page }) => prepare(page));
 
+test('moves the head to a typed point, and a Go here click does not select', async ({ page }) => {
+  await newProject(page);
+  await page.getByTestId('tool-rect').click();
+  await dragOnCanvas(page, [0.35, 0.35], [0.65, 0.65]);
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('status-bar')).not.toContainText('selected');
+  await expect(page.getByTestId('go-here-go')).toBeDisabled();
+
+  await connectVirtual(page);
+  await page.getByTestId('go-here-x').fill('20');
+  await page.getByTestId('go-here-y').fill('15');
+  await page.getByTestId('go-here-go').click();
+  await expect(page.getByTestId('position')).toContainText('X 20.000', { timeout: 10_000 });
+  await expect(page.getByTestId('position')).toContainText('Y 15.000');
+
+  await page.getByTestId('go-here-toggle').click();
+  await expect(page.getByTestId('go-here-toggle')).toHaveAttribute('aria-pressed', 'true');
+  const box = (await page.getByTestId('bed-canvas').boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(page.getByTestId('status-bar')).not.toContainText('selected');
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('go-here-toggle')).toHaveAttribute('aria-pressed', 'false');
+});
+
 test('connects to the virtual machine, jogs and homes', async ({ page }) => {
   await newProject(page);
   await connectVirtual(page);

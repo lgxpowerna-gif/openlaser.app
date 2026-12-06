@@ -56,6 +56,7 @@ export const NOTABLE_FEATURES = [
   'overrides',
   'stop-esc',
   'jog-home',
+  'go-here',
   'console',
   'device-settings',
   'autosave',

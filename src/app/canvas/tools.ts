@@ -78,9 +78,12 @@ export function cursorFor(state: {
   panning: boolean;
   tool: Tool;
   handle: HandleId | null;
+  /** Go here is armed: the next click moves the head. */
+  aiming?: boolean;
 }): string {
   if (state.drag === 'pan') return 'grabbing';
   if (state.panning) return 'grab';
+  if (state.aiming) return 'crosshair';
   if (state.tool === 'text') return 'text';
   if (state.tool === 'rect' || state.tool === 'ellipse' || state.tool === 'shape' || state.tool === 'measure')
     return 'crosshair';

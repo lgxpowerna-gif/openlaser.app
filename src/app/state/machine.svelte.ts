@@ -23,9 +23,10 @@ import {
   type RealtimeCommand,
   type Transport,
 } from 'libopenlaser/machine';
-import type { LayerStart, MachineLimits } from 'libopenlaser/cam';
+import { jobBounds, type LayerStart, type MachineLimits } from 'libopenlaser/cam';
 import type { Vec2 } from 'libopenlaser/geometry';
 import type { Id } from 'libopenlaser/project';
+import { workProfile, yAxisMapping, type YAxisMapping } from 'libopenlaser/project';
 import { confirm } from '$lib/ui/confirm.svelte';
 import { errorMessage, reportError } from '$lib/ui/errors';
 import { toast } from '$lib/ui/toasts.svelte';
@@ -40,6 +41,17 @@ import { appendCapped, ConsoleBatcher, JobWakeLock } from './machine-support';
 import { preferences } from './preferences.svelte';
 import { preview } from './preview.svelte';
 import { profiles } from './profiles.svelte';
+import { currentBed } from './work-area';
+import {
+  aimFrameFrom,
+  bedContains,
+  bedToMachine,
+  clampBedPoint,
+  rapidMoveLines,
+  reportedToBed,
+  type Placement,
+} from '../lib/go-here';
+import { coord } from '../lib/format';
 
 const CONSOLE_UI_LIMIT = 2000;
 
@@ -127,6 +139,10 @@ class MachineController {
   transportLabel = $state<string | null>(null);
   connecting = $state(false);
   jogStep = $state(10);
+  /** Click-to-move is armed. Clicks on the bed send the head there and do not change the selection. */
+  goHere = $state(false);
+  /** Bed point of the last Go here target, so the X Y fields can show it. */
+  aimBed = $state.raw<Vec2 | null>(null);
   /** Pending "which machine is this?" question after connecting. */
   detectRequest = $state.raw<DetectRequest | null>(null);
   /** Pending pre-flight question before a job starts. */
@@ -190,6 +206,21 @@ class MachineController {
     return this.connected ? this.position : null;
   }
 
+  /**
+   * Reported work position in surface mm, for the bed crosshair. Null when the link is down or the
+   * controller has not reported a position yet.
+   */
+  get headOnBed(): Vec2 | null {
+    const reported = this.headPosition;
+    if (!reported) return null;
+    return reportedToBed(reported, this.aimYAxis());
+  }
+
+  /** Connected and idle: Go here can send a move. The adapter's jog capability is checked by the UI. */
+  get canAim(): boolean {
+    return this.connected && !this.jobActive;
+  }
+
   get limits(): MachineLimits | undefined {
     const s = this.state.settings;
     if (!Object.keys(s).length) return undefined;
@@ -232,7 +263,18 @@ class MachineController {
       this.driver = driver;
       this.runner = connection.runner;
       if (!this.runner) throw new Error('The machine is not connected.');
-      this.unsubscribers.push(this.runner.progress.subscribe((p) => (this.progress = p)));
+      this.unsubscribers.push(
+        this.runner.progress.subscribe((p) => {
+          this.progress = p;
+          if (
+            p.phase === 'running' ||
+            p.phase === 'paused' ||
+            p.phase === 'stopping' ||
+            p.phase === 'error-hold'
+          )
+            this.goHere = false;
+        }),
+      );
       this.unsubscribers.push(this.runner.onEvent((e) => this.onJobEvent(e)));
       this.handshake = handshake;
       this.transportKind = kind;
@@ -274,6 +316,7 @@ class MachineController {
     this.transportLabel = null;
     this.state = IDLE_STATE;
     this.progress = IDLE_PROGRESS;
+    this.goHere = false;
     void this.wakeLock.release();
   }
 
@@ -494,6 +537,72 @@ class MachineController {
     if (!position || !editor.project) return;
     editor.commit((p) => setJobSettings(p, { origin: 'user-origin', userOrigin: position }));
     toast.success(`Origin set to ${position.x.toFixed(1)}, ${position.y.toFixed(1)}`);
+  }
+
+  setGoHere(on: boolean): void {
+    this.goHere = on && this.canAim;
+  }
+
+  /**
+   * Moves to a bed point with the laser off. A click off the bed is refused. A typed point is
+   * clamped to the bed. The command follows the job origin and the rotary axis, same as a frame.
+   */
+  async goToBed(bedPoint: Vec2, source: 'click' | 'field'): Promise<void> {
+    if (!this.guard()) return;
+    const bed = currentBed();
+    if (source === 'click' && !bedContains(bedPoint, bed)) {
+      toast.warning('That point is outside the bed.');
+      return;
+    }
+    const point = clampBedPoint(bedPoint, bed);
+    if (editor.project && !editor.gcode) await preview.ensure();
+    const driver = this.guard();
+    if (!driver) return;
+    const placement = this.aimPlacement();
+    const target = bedToMachine(point, placement);
+    this.aimBed = { x: point.x, y: point.y };
+    const lines = rapidMoveLines(target, profiles.active.defaultJogSpeed);
+    try {
+      for (const line of lines) {
+        const result = await driver.sendCommand(line);
+        if (!result.ok) {
+          toast.error(`${line}: ${result.message}`);
+          return;
+        }
+      }
+      const axis = target.axis === 'A' ? 'A' : 'Y';
+      toast.success(`Moving to X ${coord(target.x)}, ${axis} ${coord(target.y)}`);
+    } catch (error) {
+      toast.error(`Move failed: ${errorMessage(error)}`);
+    }
+  }
+
+  /** Y axis of the open job, without measuring the design. Cheap enough for every canvas frame. */
+  private aimYAxis(): YAxisMapping | null {
+    const fresh = this.freshCompile();
+    if (fresh) return fresh.yAxis;
+    const settings = editor.project?.jobSettings;
+    if (!settings) return null;
+    return yAxisMapping(workProfile(profiles.active, settings), settings);
+  }
+
+  private freshCompile(): { offset: Vec2; yAxis: YAxisMapping | null } | null {
+    if (editor.gcode || !preview.result || preview.stale) return null;
+    return { offset: preview.result.offset, yAxis: preview.result.yAxis };
+  }
+
+  private aimPlacement(): Placement {
+    const project = editor.project;
+    const settings = project?.jobSettings ?? null;
+    const fresh = this.freshCompile();
+    const needsBounds = !fresh && settings !== null && settings.origin !== 'absolute' && project !== null;
+    return aimFrameFrom({
+      settings,
+      profile: profiles.active,
+      designBounds: needsBounds && project ? jobBounds(project) : null,
+      reported: this.position,
+      compiled: fresh ? { offset: fresh.offset, yAxis: fresh.yAxis } : null,
+    });
   }
 
   /** Moves to the user origin (or 0,0) with the laser off. */

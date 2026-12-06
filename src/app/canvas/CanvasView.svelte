@@ -126,7 +126,7 @@
       drag,
       guides,
     ];
-    void [preview.result, preview.scrub, machine.headPosition, machine.jobOffset, hoverHandle, highlighted];
+    void [preview.result, preview.scrub, machine.headOnBed, machine.jobOffset, hoverHandle, highlighted];
     invalidate();
   });
 
@@ -213,7 +213,7 @@
     }
     if (canvas.measure) drawMeasure(ctx, canvas.view, bed, canvas.measure.from, canvas.measure.to, palette);
 
-    const head = machine.headPosition;
+    const head = machine.headOnBed;
     if (head && preview.scrub === null) drawLaserHead(ctx, bedToScreen(canvas.view, bed, head), palette);
     drawRulers(ctx, canvas.view, bed, palette, { width, height });
   }
@@ -251,8 +251,16 @@
     const screen = local(event);
     const bedPoint = screenToBed(canvas.view, bed, screen);
     const panning =
-      event.button === 1 || spaceHeld || editor.tool === 'pan' || (!designing && editor.tool !== 'measure');
+      event.button === 1 ||
+      spaceHeld ||
+      (editor.tool === 'pan' && !machine.goHere) ||
+      (!designing && editor.tool !== 'measure' && !machine.goHere);
     if (event.button !== 0 && event.button !== 1) return;
+    // Go here owns the left click: the head moves, and objects stay where they are.
+    if (machine.goHere && event.button === 0 && !panning) {
+      void machine.goToBed(bedPoint, 'click');
+      return;
+    }
     el.setPointerCapture(event.pointerId);
     if (panning) {
       drag = {
@@ -414,7 +422,7 @@
   }
 
   function ondblclick(event: MouseEvent) {
-    if (!designing) return;
+    if (!designing || machine.goHere) return;
     const hit = hitAt(local(event));
     if (hit?.kind === 'text' && !hit.locked) {
       editor.select([hit.id]);
@@ -450,9 +458,12 @@
   const cursor = $derived(
     cursorFor({
       drag: drag?.kind ?? null,
-      panning: spaceHeld || editor.tool === 'pan' || (!designing && editor.tool !== 'measure'),
+      panning:
+        spaceHeld ||
+        ((editor.tool === 'pan' || (!designing && editor.tool !== 'measure')) && !machine.goHere),
       tool: editor.tool,
       handle: hoverHandle,
+      aiming: machine.goHere,
     }),
   );
 

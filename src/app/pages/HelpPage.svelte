@@ -107,6 +107,7 @@
       title: 'Machine',
       items: [
         'Jog with the pad or arrow buttons. Home runs $H when homing is enabled.',
+        'Go here (G) moves the head to a point you click on the bed, or to an X and Y you type, with the laser off. Esc leaves the mode.',
         'An alarm shows what happened and what to do. Unlock ($X) clears it once the cause is fixed.',
         'The console shows every line sent and received. Download the log when reporting a hardware bug.',
         'Device settings lists $$ values with descriptions and saves a backup file.',
