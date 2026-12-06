@@ -1,5 +1,6 @@
 <script lang="ts">
   import { lineLimit } from 'libopenlaser/cam';
+  import AngleField from '$lib/ui/AngleField.svelte';
   import NumberField from '$lib/ui/NumberField.svelte';
   import Toggle from '$lib/ui/Toggle.svelte';
   import { DEFAULT_IMAGE_SETTINGS } from 'libopenlaser/cam';
@@ -236,14 +237,12 @@
         step={0.5}
         onchange={(v, l) => setImage({ overscan: v }, l, 'overscan')}
       />
-      <NumberField
+      <AngleField
         label="Angle"
-        hint="Direction of the scan lines. 0° runs them horizontally, 90° from bottom to top"
-        unit="°"
-        decimals={1}
+        hint="Direction of the scan lines, from −359° to 360°. 0° runs them horizontally. Adding 180° keeps the same lines"
         value={image.scanAngle}
-        min={0}
-        max={180}
+        min={-359}
+        max={360}
         step={1}
         onchange={(v, l) => setImage({ scanAngle: v }, l, 'angle')}
         testid="image-angle"

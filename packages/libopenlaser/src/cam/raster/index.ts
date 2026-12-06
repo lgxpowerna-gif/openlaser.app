@@ -1,4 +1,4 @@
-import { isRotated, isSkewed } from '../../geometry/mat2d';
+import { isRotated } from '../../geometry/mat2d';
 import type { ImageObject, ImageSettings, Layer } from '../../project/types';
 import type { CamWarning, RasterSource, ToolpathRun } from '../types';
 import { angledScanlineRuns, gridFrame } from './angled';
@@ -15,29 +15,16 @@ const DEFAULT_PREVIEW_PIXELS = 1_500_000;
  * Raster toolpath for one image object (SPEC §6.4). Image object space spans (0,0)–(width,height)
  * mm, Y-up; bitmap row 0 is the top edge (object y = height).
  *
- * Scan lines run at `scanAngle` in bed space (0° horizontal). A rotated or mirrored image is
- * sampled where the canvas draws it, so the burn matches the preview. Skew cannot be sampled that
- * way without shearing the pixels, so it is a blocking warning and produces no runs.
+ * Scan lines run at `scanAngle` in bed space (0° horizontal). The object's full affine transform
+ * (translate, rotate, scale, mirror, skew) maps the burn grid onto the bed, so a stretched or
+ * sheared photo engraves where the canvas draws it. Angles 180° apart are the same lines; the
+ * stored angle stays as typed.
  */
 export function imageObjectToolpath(
   object: ImageObject,
   layer: Layer,
   source: RasterSource,
 ): { runs: ToolpathRun[]; warnings: CamWarning[] } {
-  if (isSkewed(object.transform)) {
-    return {
-      runs: [],
-      warnings: [
-        {
-          code: 'skewed-image',
-          message: `"${object.name}" is skewed and was left out. Remove the skew to engrave it.`,
-          blocking: true,
-          layerId: layer.id,
-          objectId: object.id,
-        },
-      ],
-    };
-  }
   const settings = resolveImageSettings(layer.image);
   const [a, b, c, d] = object.transform;
   const edgeW = Math.hypot(a, b) * object.width;
@@ -76,7 +63,7 @@ function scanAt(
   overscan: number,
   powerByLevel: Float64Array,
 ): ToolpathRun[] {
-  // 180° is the same lines as 0°. Folding here keeps a rotated photo at 180° identical to 0°.
+  // Lines repeat every 180°. 360° and -180° match 0°; 270° and -90° match 90°. The stored angle is unchanged.
   const directed = ((angle % 180) + 180) % 180;
   const cardinal = cardinalAngle(directed);
   if (cardinal !== null && !isRotated(object.transform)) {

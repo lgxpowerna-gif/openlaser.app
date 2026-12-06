@@ -58,7 +58,10 @@ export function gridFrame(transform: Mat2D, width: number, height: number, cols:
 export function angledScanlineRuns(grid: BurnGrid, frame: GridFrame, options: AngledScanOptions): ToolpathRun[] {
   const pixelW = Math.hypot(frame.cxx, frame.cxy);
   const pixelH = Math.hypot(frame.cyx, frame.cyy);
-  const interval = Math.min(pixelW, pixelH);
+  // Altitude of the pixel parallelogram, so a sheared cell is not skipped between lines.
+  // On a rectangle this is the shorter edge, the same spacing as before.
+  const det = Math.abs(frame.cxx * frame.cyy - frame.cyx * frame.cxy);
+  const interval = Math.min(pixelW > 0 ? det / pixelW : 0, pixelH > 0 ? det / pixelH : 0);
   const inv = invertFrame(frame);
   if (!inv || !(interval > 0)) return [];
 

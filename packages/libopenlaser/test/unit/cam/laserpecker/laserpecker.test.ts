@@ -172,13 +172,14 @@ describe('rasterizeJob', () => {
     expect(left).toBe(0);
   });
 
-  it('blocks a skewed image instead of painting a sheared bitmap', () => {
-    const img = imageObject('i', 'img', 'a', 4, 4, [1, 0, 0.5, 1, 0, 0]);
+  it('paints a skewed image with the full transform', () => {
+    const img = imageObject('i', 'img', 'a', 4, 4, [1, 0, 0.5, 1, 2, 4]);
     const input = compileInput(project([images], [img]), { profile: lp, assets: new Map([['a', checker]]) });
     const { bitmap: b, warnings } = rasterizeJob(input, 25.4);
-    expect(b).toBeNull();
-    expect(warnings.map((w) => w.code)).toContain('skewed-image');
-    expect(warnings.find((w) => w.code === 'skewed-image')).toMatchObject({ blocking: true });
+    expect(warnings.map((w) => w.code)).not.toContain('skewed-image');
+    expect(b).not.toBeNull();
+    expect(b!.burn.includes(1)).toBe(true);
+    expect(picture(b!)).not.toEqual(['##..', '##..', '..##', '..##']);
   });
 
   it('flips images the design mirrors', () => {

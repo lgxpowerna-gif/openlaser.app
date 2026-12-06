@@ -53,7 +53,7 @@ describe('gridSize / powerTable', () => {
 });
 
 describe('imageObjectToolpath', () => {
-  it('engraves a rotated image and blocks a skewed one', () => {
+  it('engraves a rotated image and a skewed one', () => {
     const rotated = imageObjectToolpath(
       imageObject(10, 10, rotationAbout(30, 5, 5)),
       layer({ dpi: 25.4, algorithm: 'threshold' }),
@@ -61,20 +61,13 @@ describe('imageObjectToolpath', () => {
     );
     expect(rotated.warnings).toEqual([]);
     expect(rotated.runs.length).toBeGreaterThan(0);
-    // Shear: columns of the linear part are not perpendicular.
     const skewed = imageObjectToolpath(
       imageObject(10, 10, [1, 0, 0.5, 1, 0, 0]),
-      layer(),
+      layer({ dpi: 25.4, algorithm: 'threshold' }),
       graySource(2, 2, () => 0),
     );
-    expect(skewed.runs).toEqual([]);
-    expect(skewed.warnings[0]).toMatchObject({
-      code: 'skewed-image',
-      blocking: true,
-      objectId: 'O1',
-      layerId: 'L1',
-    });
-    expect(skewed.warnings[0].message).toMatch(/skew/i);
+    expect(skewed.warnings).toEqual([]);
+    expect(skewed.runs.length).toBeGreaterThan(0);
   });
 
   it('places rows top-down in Y-up bed space with translate + scale', () => {

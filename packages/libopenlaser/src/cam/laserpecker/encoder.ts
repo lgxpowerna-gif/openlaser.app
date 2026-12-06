@@ -64,7 +64,7 @@ function burnKey(profile: MachineProfile, layer: Layer): string {
 /**
  * The device draws one bitmap at its own resolution: fills become solid at that pitch, and scan
  * settings that only steer a moving head (fill angle, image scan angle, overscan, direction,
- * cross-hatch) do not apply. Rotated photos are painted into the bitmap; skewed ones are not.
+ * cross-hatch) do not apply. Rotated, stretched and skewed photos are painted with their transform.
  * Passes repeat on the device, not in the bitmap.
  */
 function asRaster(layer: Layer, dpi: number): Layer {

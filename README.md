@@ -28,7 +28,7 @@ openlaser designs, previews and runs jobs on GRBL laser engravers and cutters. O
 - **Layers** in line, fill and image modes, with speed, power, passes, kerf offset, fill angle, image scan angle, cross-hatch and overscan.
 - **Material presets** for engraving and cutting: LaserPecker's own tables per model, and published diode and CO₂ settings by laser power.
 - **Image tracing** that turns logos, line art and photos into clean vector layers to cut or engrave, with a live preview.
-- **Photo engraving** with Floyd–Steinberg, Atkinson, Jarvis, Stucki, Bayer, threshold and grayscale, previewed live on the bed. Image layers scan at any angle from 0° to 180°, with an optional cross-hatch pass, and a photo can be rotated on the bed. Skewed photos are left out of the job until the skew is removed. Older projects without a scan angle open as a horizontal scan.
+- **Photo engraving** with Floyd–Steinberg, Atkinson, Jarvis, Stucki, Bayer, threshold and grayscale, previewed live on the bed. Image layers scan at any angle from −359° to 360°, with an optional cross-hatch pass. A photo can be rotated, stretched and skewed on the bed, and it engraves as drawn. Older projects without a scan angle open as a horizontal scan.
 - **Text in any Google Font**, an installed system font or your own TTF, OTF or WOFF files, picked from a searchable list with live previews and burned as clean vector outlines. Bangla, Devanagari, Arabic and other scripts are shaped with HarfBuzz.
 - **Outline tool** that draws one cut line around a selection at any offset: a logo and its key-ring hole get a single outline.
 - **Shape library** with stars, gears, arrows, hearts, callouts and more, each with adjustable parameters, plus rectangle, ellipse and measure tools.

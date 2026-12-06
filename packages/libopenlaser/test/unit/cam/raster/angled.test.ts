@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { compileJob } from 'libopenlaser/cam';
 import { DEFAULT_IMAGE_SETTINGS, imageObjectToolpath } from 'libopenlaser/cam/raster';
 import type { ToolpathRun } from 'libopenlaser/cam/types';
-import { apply, invert, rotationAbout } from 'libopenlaser/geometry/mat2d';
+import { apply, invert, multiply, rotation, rotationAbout, scaling } from 'libopenlaser/geometry/mat2d';
+import type { Mat2D } from 'libopenlaser/geometry/types';
 import type { ImageObject } from 'libopenlaser/project/types';
 import { compileInput, imageObject, layer as makeLayer, profile, project } from '../fixtures';
 import { graySource } from './helpers';
@@ -258,5 +259,53 @@ describe('angled image scans', () => {
       }),
     );
     expect(lowPlan.warnings.map((w) => w.code)).toContain('out-of-bounds');
+  });
+
+  it('keeps angles outside 0–180° and matches lines 180° apart', () => {
+    const row = (angle: number) => runsOf(3, 1, (x) => (x === 1 ? 0 : 255), { angle, overscan: 2 }).runs;
+    expect(row(360)).toEqual(row(0));
+    expect(row(180)).toEqual(row(0));
+    expect(row(-180)).toEqual(row(0));
+    const col = (angle: number) => runsOf(1, 3, (_, y) => (y === 1 ? 0 : 255), { angle }).runs;
+    expect(col(270)).toEqual(col(90));
+    expect(col(-90)).toEqual(col(90));
+    const diag = (angle: number) => runsOf(1, 1, () => 0, { angle, overscan: 2 }).runs;
+    expect(diag(-45)).toEqual(diag(135));
+    expect(diag(315)).toEqual(diag(135));
+  });
+
+  function insideObject(runs: ReturnType<typeof runsOf>['runs'], transform: Mat2D, width: number, height: number) {
+    const inv = invert(transform)!;
+    const samples = burnPoints(runs);
+    expect(samples.length).toBeGreaterThan(0);
+    for (const p of samples) {
+      const obj = apply(inv, p);
+      expect(obj.x).toBeGreaterThanOrEqual(-1e-4);
+      expect(obj.y).toBeGreaterThanOrEqual(-1e-4);
+      expect(obj.x).toBeLessThanOrEqual(width + 1e-4);
+      expect(obj.y).toBeLessThanOrEqual(height + 1e-4);
+    }
+  }
+
+  it('engraves a rotated image that is also stretched', () => {
+    const transform = multiply(rotation(25), scaling(2, 0.5));
+    const { runs, warnings } = runsOf(2, 2, () => 0, { angle: 45, transform });
+    expect(warnings).toEqual([]);
+    insideObject(runs, transform, 2, 2);
+  });
+
+  it('engraves a skewed image through the sheared pixels', () => {
+    const transform: Mat2D = [1, 0.2, 0.6, 1, 3, 4];
+    const { runs, warnings } = runsOf(2, 2, (x, y) => (x === 0 && y === 0 ? 0 : 255), { angle: 30, transform });
+    expect(warnings).toEqual([]);
+    insideObject(runs, transform, 2, 2);
+    // The black pixel is only the object-space origin cell, so every burn sample stays in that cell.
+    const inv = invert(transform)!;
+    for (const p of burnPoints(runs)) {
+      const obj = apply(inv, p);
+      // Source row 0 is the top of the image, object y from 1 to 2.
+      expect(obj.x).toBeLessThanOrEqual(1 + 1e-4);
+      expect(obj.y).toBeGreaterThanOrEqual(1 - 1e-4);
+    }
   });
 });

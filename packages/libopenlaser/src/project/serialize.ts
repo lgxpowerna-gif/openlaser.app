@@ -138,7 +138,7 @@ export async function deserializeProject(bytes: Uint8Array): Promise<Project> {
 
 /**
  * Older projects omit `scanAngle` and `crossHatch`. They open as a horizontal scan with no second
- * pass. Present values are kept, folded into 0–180° when the angle is outside that range.
+ * pass. A stored angle is kept as typed, clamped into −359..360.
  */
 function normalizeLoadedImages(project: Project): Project {
   let changed = false;

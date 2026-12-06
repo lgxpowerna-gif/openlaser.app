@@ -3,7 +3,7 @@
  * pipeline at the device's resolution; line and fill layers are drawn from their toolpaths. The
  * device burns the whole bitmap at one power, so layer powers do not carry over.
  */
-import { apply, invert, isRotated, isSkewed, transformRect, unionRect } from '../../geometry/mat2d';
+import { apply, invert, isRotated, transformRect, unionRect } from '../../geometry/mat2d';
 import type { ImageObject, ImageSettings, MachineProfile } from '../../project/types';
 import { compileJob } from '../compile';
 import { layerJobObjects, outputLayers } from '../objects';
@@ -70,7 +70,7 @@ export function rasterizeJob(input: CompileInput, dpi: number): RasterizeResult 
   for (const layer of outputLayers(project)) {
     if (layer.mode !== 'image') continue;
     for (const object of layerJobObjects(project, layer)) {
-      if (object.kind !== 'image' || !isRotated(object.transform) || isSkewed(object.transform)) continue;
+      if (object.kind !== 'image' || !isRotated(object.transform)) continue;
       const next = unionRect(
         coverage,
         transformRect(object.transform, { minX: 0, minY: 0, maxX: object.width, maxY: object.height }),
@@ -98,7 +98,7 @@ export function rasterizeJob(input: CompileInput, dpi: number): RasterizeResult 
     imageLayers.add(layer.id);
     for (const object of layerJobObjects(project, layer)) {
       const source = object.kind === 'image' ? input.assets.get(object.assetId) : undefined;
-      if (object.kind !== 'image' || !source || isSkewed(object.transform)) continue;
+      if (object.kind !== 'image' || !source) continue;
       const settings = layer.image ?? DEFAULT_IMAGE_SETTINGS;
       if (isRotated(object.transform)) paintTransformed(object, source, settings, { scale, map, set });
       else paintImage(object, source, settings, { scale, map, set });
@@ -159,9 +159,10 @@ function paintImage(
 }
 
 /**
- * Rotated (and mirrored-and-rotated) photos: each device pixel whose centre falls inside the image
- * takes that image pixel. Scan angle does not apply — the device burns this bitmap in its own order.
- * Skewed photos are not painted; the compiler's blocking warning is what the user sees.
+ * Photos whose transform is not axis-aligned, including rotation, non-uniform scale and skew.
+ * Each device pixel whose centre falls inside the image takes that image pixel. The inverse of the
+ * full affine is used, so the bitmap matches the canvas. Scan angle does not apply: the device
+ * burns this bitmap in its own order.
  */
 function paintTransformed(
   object: ImageObject,
