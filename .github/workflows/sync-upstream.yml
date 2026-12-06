@@ -1,0 +1,175 @@
+# Keeps this fork aligned with theanam/openlaser.app main.
+#
+# Every day, and on demand: merge upstream/main into sync/upstream, run the same checks as CI,
+# and fast-forward this repo's main only when that merge is clean and the checks pass.
+# main is never force-pushed and its history is never rewritten. A conflict or a failing check
+# opens or updates a pull request or an issue here and leaves main where it is.
+#
+# The sync branch is a bookkeeping branch. Updating it may use --force-with-lease when a previous
+# attempt diverged; that push never targets main.
+
+name: Sync upstream
+
+on:
+  schedule:
+    - cron: '15 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+concurrency:
+  group: sync-upstream
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: github.repository != 'theanam/openlaser.app'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: main
+
+      - name: Configure git
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Fetch upstream
+        run: |
+          git remote add upstream https://github.com/theanam/openlaser.app.git
+          git fetch upstream main
+          git fetch origin main
+
+      - name: Merge upstream into the sync branch
+        id: merge
+        run: |
+          set -euo pipefail
+          git checkout -B sync/upstream origin/main
+          if git merge-base --is-ancestor upstream/main HEAD; then
+            echo "status=up-to-date" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if git merge --no-edit upstream/main; then
+            echo "status=merged" >> "$GITHUB_OUTPUT"
+          else
+            git diff --name-only --diff-filter=U > "$RUNNER_TEMP/conflicts.txt"
+            git merge --abort
+            echo "status=conflict" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: pnpm/action-setup@v4
+        if: steps.merge.outputs.status == 'merged'
+      - uses: actions/setup-node@v4
+        if: steps.merge.outputs.status == 'merged'
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Typecheck, lint, test and build
+        id: verify
+        if: steps.merge.outputs.status == 'merged'
+        run: |
+          set +e
+          pnpm install --frozen-lockfile \
+            && pnpm typecheck \
+            && pnpm lint \
+            && pnpm test \
+            && pnpm build \
+            && pnpm lib:build
+          if [ $? -eq 0 ]; then
+            echo "status=pass" >> "$GITHUB_OUTPUT"
+          else
+            echo "status=fail" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Fast-forward main
+        id: publish
+        if: steps.merge.outputs.status == 'merged' && steps.verify.outputs.status == 'pass'
+        run: |
+          set +e
+          # Fast-forward only. A rejected push means main moved; it is never rewritten.
+          git push --ff-only origin HEAD:main
+          code=$?
+          if [ "$code" -eq 0 ]; then
+            echo "status=forwarded" >> "$GITHUB_OUTPUT"
+            git push --force-with-lease origin HEAD:sync/upstream || git push origin HEAD:sync/upstream || true
+          else
+            echo "status=rejected" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Open a pull request when main was not moved
+        if: steps.merge.outputs.status == 'merged' && (steps.verify.outputs.status == 'fail' || steps.publish.outputs.status == 'rejected')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERIFY: ${{ steps.verify.outputs.status }}
+          PUBLISH: ${{ steps.publish.outputs.status }}
+        run: |
+          set -euo pipefail
+          git push --force-with-lease origin HEAD:sync/upstream || git push origin HEAD:sync/upstream
+          reason="The checks on the merged tree failed."
+          if [ "$PUBLISH" = "rejected" ]; then
+            reason="The checks passed, and fast-forwarding main was rejected because main had moved."
+          fi
+          body=$(cat <<EOF
+          Upstream \`theanam/openlaser.app\` \`main\` is merged into \`sync/upstream\`.
+
+          ${reason}
+
+          \`main\` was not changed. Review this pull request, fix what failed, and merge it when it is ready. The workflow log: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          EOF
+          )
+          # Drop the indentation the heredoc picked up.
+          body=$(printf '%s\n' "$body" | sed 's/^          //')
+          existing=$(gh pr list --repo "$GITHUB_REPOSITORY" --head sync/upstream --base main --state open --json number --jq '.[0].number')
+          if [ -n "$existing" ] && [ "$existing" != "null" ]; then
+            gh pr edit "$existing" --repo "$GITHUB_REPOSITORY" --title "Sync upstream" --body "$body"
+          else
+            gh pr create --repo "$GITHUB_REPOSITORY" --base main --head sync/upstream --title "Sync upstream" --body "$body"
+          fi
+
+      - name: Report a merge conflict
+        if: steps.merge.outputs.status == 'conflict'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          files=$(cat "$RUNNER_TEMP/conflicts.txt")
+          body=$(cat <<EOF
+          The daily merge of \`theanam/openlaser.app\` \`main\` into this fork conflicts and was aborted. \`main\` was not changed and nothing was force-pushed.
+
+          Conflicting files:
+
+          \`\`\`
+          ${files}
+          \`\`\`
+
+          Merge upstream locally, resolve these files, and push to \`main\` (a fast-forward or a merge commit). The workflow log: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          EOF
+          )
+          title="Upstream sync has conflicts"
+          existing=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "in:title ${title}" --json number --jq '.[0].number')
+          if [ -n "$existing" ] && [ "$existing" != "null" ]; then
+            gh issue comment "$existing" --repo "$GITHUB_REPOSITORY" --body "$body"
+          else
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "$body"
+          fi
+
+      - name: Close a sync request that landed
+        if: steps.publish.outputs.status == 'forwarded' || steps.merge.outputs.status == 'up-to-date'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set +e
+          pr=$(gh pr list --repo "$GITHUB_REPOSITORY" --head sync/upstream --base main --state open --json number --jq '.[0].number')
+          if [ -n "$pr" ] && [ "$pr" != "null" ]; then
+            gh pr close "$pr" --repo "$GITHUB_REPOSITORY" --comment "Upstream is on main. This sync request is no longer needed."
+          fi
+          issue=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "in:title Upstream sync has conflicts" --json number --jq '.[0].number')
+          if [ -n "$issue" ] && [ "$issue" != "null" ]; then
+            gh issue close "$issue" --repo "$GITHUB_REPOSITORY" --comment "A later sync merged cleanly. Closing this conflict report."
+          fi
