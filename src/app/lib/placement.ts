@@ -38,8 +38,8 @@ export function uprightTextAt(bed: BedFrame, at: Vec2, height: number): Mat2D {
 }
 
 /**
- * Where a new image goes: centred on the bed and upright on screen. Images cannot rotate, but they
- * may mirror, which is all a top or right home corner needs.
+ * Where a new image goes: centred on the bed and upright on screen. A top or right home corner
+ * mirrors it; the user can rotate it afterwards.
  */
 export function imagePlacement(bed: BedFrame, size: { width: number; height: number }): Mat2D {
   const x = bed.width / 2 - size.width / 2;

@@ -16,6 +16,8 @@ concurrency:
 
 jobs:
   build:
+    # This fork has no GitHub Pages environment. The job stays for upstream syncs.
+    if: github.repository == 'theanam/openlaser.app'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -35,6 +37,7 @@ jobs:
           path: dist
   deploy:
     needs: build
+    if: github.repository == 'theanam/openlaser.app'
     runs-on: ubuntu-latest
     environment:
       name: github-pages

@@ -1,11 +1,13 @@
 import { isRotated } from '../../geometry/mat2d';
 import type { ImageObject, ImageSettings, Layer } from '../../project/types';
 import type { CamWarning, RasterSource, ToolpathRun } from '../types';
-import { DEFAULT_IMAGE_SETTINGS } from './defaults';
+import { angledScanlineRuns, gridFrame } from './angled';
 import { gridSize, powerTable, processRaster } from './pipeline';
 import { scanlineRuns } from './scanlines';
+import { resolveImageSettings } from './settings';
 
 export { DEFAULT_IMAGE_SETTINGS } from './defaults';
+export { normalizeScanAngle, resolveImageSettings } from './settings';
 
 const DEFAULT_PREVIEW_PIXELS = 1_500_000;
 
@@ -13,50 +15,76 @@ const DEFAULT_PREVIEW_PIXELS = 1_500_000;
  * Raster toolpath for one image object (SPEC §6.4). Image object space spans (0,0)–(width,height)
  * mm, Y-up; bitmap row 0 is the top edge (object y = height).
  *
- * Only translate + scale transforms are supported in v1. Rotated or skewed images produce no runs
- * and a blocking `rotated-image` warning, so a job never silently burns something different from
- * what the canvas shows.
+ * Scan lines run at `scanAngle` in bed space (0° horizontal). The object's full affine transform
+ * (translate, rotate, scale, mirror, skew) maps the burn grid onto the bed, so a stretched or
+ * sheared photo engraves where the canvas draws it. Angles 180° apart are the same lines; the
+ * stored angle stays as typed.
  */
 export function imageObjectToolpath(
   object: ImageObject,
   layer: Layer,
   source: RasterSource,
 ): { runs: ToolpathRun[]; warnings: CamWarning[] } {
-  if (isRotated(object.transform)) {
-    return {
-      runs: [],
-      warnings: [
-        {
-          code: 'rotated-image',
-          message: `"${object.name}" is rotated. Rotated images are not supported yet; reset its rotation to engrave it.`,
-          blocking: true,
-          layerId: layer.id,
-          objectId: object.id,
-        },
-      ],
-    };
-  }
-  const settings = layer.image ?? DEFAULT_IMAGE_SETTINGS;
-  const [a, , , d, e, f] = object.transform;
-  const bedWidth = Math.abs(a) * object.width;
-  const bedHeight = Math.abs(d) * object.height;
-  if (!(bedWidth > 0 && bedHeight > 0 && source.width > 0 && source.height > 0 && settings.dpi > 0)) {
+  const settings = resolveImageSettings(layer.image);
+  const [a, b, c, d] = object.transform;
+  const edgeW = Math.hypot(a, b) * object.width;
+  const edgeH = Math.hypot(c, d) * object.height;
+  if (!(edgeW > 0 && edgeH > 0 && source.width > 0 && source.height > 0 && settings.dpi > 0)) {
     return { runs: [], warnings: [] };
   }
-  const { cols, rows } = gridSize(bedWidth, bedHeight, settings.dpi);
-  const levels = processRaster(source, cols, rows, settings);
-  const runs = scanlineRuns(
-    { levels, cols, rows },
-    // Column boundary k → object x = k·width/cols; row boundary k → object y = height − k·height/rows.
-    { x0: e, dx: (a * object.width) / cols, y0: d * object.height + f, dy: (-d * object.height) / rows },
-    {
-      scanAngle: settings.scanAngle,
-      bidirectional: settings.bidirectional,
-      overscan: Math.max(0, settings.overscan),
-      powerByLevel: powerTable(settings.algorithm, layer),
-    },
-  );
+  const { cols, rows } = gridSize(edgeW, edgeH, settings.dpi);
+  const grid = { levels: processRaster(source, cols, rows, settings), cols, rows };
+  const powerByLevel = powerTable(settings.algorithm, layer);
+  const overscan = Math.max(0, settings.overscan);
+  const angles = [settings.scanAngle];
+  if (settings.crossHatch) angles.push(settings.scanAngle + 90);
+  const runs: ToolpathRun[] = [];
+  for (const angle of angles) runs.push(...scanAt(object, grid, angle, settings.bidirectional, overscan, powerByLevel));
   return { runs, warnings: [] };
+}
+
+/** 0° and 180° are horizontal, 90° is vertical. Other directions return null. */
+function cardinalAngle(angle: number): 0 | 90 | null {
+  const a = ((angle % 180) + 180) % 180;
+  if (a < 1e-6 || a > 180 - 1e-6) return 0;
+  if (Math.abs(a - 90) < 1e-6) return 90;
+  return null;
+}
+
+/**
+ * Axis-aligned 0° and 90° keep the row/column scanner, which is exact for those cases (including
+ * mirrors). Everything else, and any rotated photo, is sampled along the bed-space scan lines.
+ */
+function scanAt(
+  object: ImageObject,
+  grid: { levels: Uint8Array; cols: number; rows: number },
+  angle: number,
+  bidirectional: boolean,
+  overscan: number,
+  powerByLevel: Float64Array,
+): ToolpathRun[] {
+  // Lines repeat every 180°. 360° and -180° match 0°; 270° and -90° match 90°. The stored angle is unchanged.
+  const directed = ((angle % 180) + 180) % 180;
+  const cardinal = cardinalAngle(directed);
+  if (cardinal !== null && !isRotated(object.transform)) {
+    const [a, , , d, e, f] = object.transform;
+    return scanlineRuns(
+      grid,
+      {
+        x0: e,
+        dx: (a * object.width) / grid.cols,
+        y0: d * object.height + f,
+        dy: (-d * object.height) / grid.rows,
+      },
+      { scanAngle: cardinal, bidirectional, overscan, powerByLevel },
+    );
+  }
+  return angledScanlineRuns(grid, gridFrame(object.transform, object.width, object.height, grid.cols, grid.rows), {
+    angle: directed,
+    bidirectional,
+    overscan,
+    powerByLevel,
+  });
 }
 
 /**

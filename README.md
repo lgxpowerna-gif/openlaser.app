@@ -25,10 +25,10 @@ openlaser designs, previews and runs jobs on GRBL laser engravers and cutters. O
 
 - **Connect over Web Serial** to GRBL 1.1, grblHAL and FluidNC machines, or practise on the built-in virtual machine.
 - **Import art**: SVG and DXF at their real size, PNG, JPEG, WebP, AVIF, BMP and GIF. Drag files anywhere onto the app.
-- **Layers** in line, fill and image modes, with speed, power, passes, kerf offset, fill angle, cross-hatch and overscan.
+- **Layers** in line, fill and image modes, with speed, power, passes, kerf offset, fill angle, image scan angle, cross-hatch and overscan.
 - **Material presets** for engraving and cutting: LaserPecker's own tables per model, and published diode and CO₂ settings by laser power.
 - **Image tracing** that turns logos, line art and photos into clean vector layers to cut or engrave, with a live preview.
-- **Photo engraving** with Floyd–Steinberg, Atkinson, Jarvis, Stucki, Bayer, threshold and grayscale, previewed live on the bed.
+- **Photo engraving** with Floyd–Steinberg, Atkinson, Jarvis, Stucki, Bayer, threshold and grayscale, previewed live on the bed. Image layers scan at any angle from −359° to 360°, with an optional cross-hatch pass. A photo can be rotated, stretched and skewed on the bed, and it engraves as drawn. Older projects without a scan angle open as a horizontal scan.
 - **Text in any Google Font**, an installed system font or your own TTF, OTF or WOFF files, picked from a searchable list with live previews and burned as clean vector outlines. Bangla, Devanagari, Arabic and other scripts are shaped with HarfBuzz.
 - **Outline tool** that draws one cut line around a selection at any offset: a logo and its key-ring hole get a single outline.
 - **Shape library** with stars, gears, arrows, hearts, callouts and more, each with adjustable parameters, plus rectangle, ellipse and measure tools.

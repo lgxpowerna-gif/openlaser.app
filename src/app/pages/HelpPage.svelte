@@ -79,7 +79,8 @@
         'Images go on an Image layer. Pick a dithering mode and watch the bed preview update.',
         'Line density sets dots per inch. 254 dpi is 0.1 mm per line, a good start for diode lasers.',
         'Grayscale maps brightness to power between Min power and Power.',
-        'Rotated images are not supported yet. Keep image rotation at 0°.',
+        'Scan angle runs from −359° to 360°. 0° is horizontal, and adding 180° keeps the same lines. Cross-hatch adds a second pass at 90° to that.',
+        'Photos rotate, stretch and skew on the bed, and engrave as drawn.',
       ],
     },
     {

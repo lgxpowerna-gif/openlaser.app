@@ -2,6 +2,7 @@
   import { currentBed } from '../state/work-area';
   import Link from '@lucide/svelte/icons/link';
   import Unlink from '@lucide/svelte/icons/unlink';
+  import AngleField from '$lib/ui/AngleField.svelte';
   import NumberField from '$lib/ui/NumberField.svelte';
   import { transformObjects } from 'libopenlaser/project';
   import type { Mat2D } from 'libopenlaser/geometry';
@@ -22,7 +23,8 @@
   const bounds = $derived(boundsOf(objects));
   const anchorPoint = $derived(bounds ? anchorOf(bounds, editor.anchor) : null);
   const rotation = $derived(displayRotation(objects));
-  const canRotate = $derived(objects.length > 0 && objects.every((o) => o.kind !== 'image'));
+  const canRotate = $derived(objects.length > 0);
+  const imageRotation = $derived(objects.length > 0 && objects.every((o) => o.kind === 'image'));
   const has = $derived(bounds !== null && editor.view === 'design');
 
   function apply(matrix: Mat2D, live: boolean, key: string) {
@@ -90,17 +92,32 @@
       onchange={(v, live) =>
         bounds && apply(resizeAbout(bounds, editor.anchor, { height: v }, editor.keepAspect), live, 'h')}
     />
-    <NumberField
-      compact
-      label="∠"
-      unit="°"
-      decimals={1}
-      step={1}
-      value={rotation}
-      disabled={!has || !canRotate}
-      testid="sel-angle"
-      onchange={(v, live) => bounds && apply(rotateAbout(bounds, editor.anchor, v - rotation), live, 'r')}
-    />
+    {#if imageRotation}
+      <AngleField
+        compact
+        label="∠"
+        value={rotation}
+        min={-359}
+        max={360}
+        step={1}
+        disabled={!has || !canRotate}
+        testid="sel-angle"
+        hint="Rotation of the photo, from −359° to 360°"
+        onchange={(v, live) => bounds && apply(rotateAbout(bounds, editor.anchor, v - rotation), live, 'r')}
+      />
+    {:else}
+      <NumberField
+        compact
+        label="∠"
+        unit="°"
+        decimals={1}
+        step={1}
+        value={rotation}
+        disabled={!has || !canRotate}
+        testid="sel-angle"
+        onchange={(v, live) => bounds && apply(rotateAbout(bounds, editor.anchor, v - rotation), live, 'r')}
+      />
+    {/if}
   </div>
   <span class="spacer"></span>
   <span class="machine">{profiles.active.name} · {Math.round(area.width)} × {Math.round(area.height)} mm</span

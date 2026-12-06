@@ -6,7 +6,7 @@ import { compileInput, imageObject, layer, project } from './fixtures';
 vi.mock('libopenlaser/cam/raster', () => ({
   imageObjectToolpath: vi.fn(() => ({
     runs: [{ points: [10, 10, 12, 10, 14, 10], power: [40, 80] }],
-    warnings: [{ code: 'rotated-image', message: 'stub', blocking: true }],
+    warnings: [{ code: 'missing-asset', message: 'stub', blocking: true }],
   })),
 }));
 
@@ -26,7 +26,7 @@ describe('compileJob with image layers', () => {
     expect(plan.toolpaths[0]).toMatchObject({ layerId: 'img', feed: 3000 });
     expect(plan.toolpaths[0].runs).toHaveLength(2);
     expect(plan.gcode).toContain('G1 X12 F3000 S400');
-    expect(plan.warnings.map((w) => w.code)).toEqual(['rotated-image']);
+    expect(plan.warnings.map((w) => w.code)).toEqual(['missing-asset']);
   });
 
   it('warns when the asset is missing', () => {

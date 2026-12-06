@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_IMAGE_SETTINGS, ditherPreview, imageObjectToolpath } from 'libopenlaser/cam/raster';
 import { gridSize, powerTable } from 'libopenlaser/cam/raster/pipeline';
-import { rotation } from 'libopenlaser/geometry/mat2d';
+import { rotationAbout } from 'libopenlaser/geometry/mat2d';
 import type { ImageObject, ImageSettings, Layer } from 'libopenlaser/project/types';
 import { graySource, makeSource } from './helpers';
 
@@ -53,20 +53,21 @@ describe('gridSize / powerTable', () => {
 });
 
 describe('imageObjectToolpath', () => {
-  it('rejects rotated images with a blocking warning and no runs', () => {
-    const result = imageObjectToolpath(
-      imageObject(10, 10, rotation(30)),
-      layer(),
+  it('engraves a rotated image and a skewed one', () => {
+    const rotated = imageObjectToolpath(
+      imageObject(10, 10, rotationAbout(30, 5, 5)),
+      layer({ dpi: 25.4, algorithm: 'threshold' }),
       graySource(2, 2, () => 0),
     );
-    expect(result.runs).toEqual([]);
-    expect(result.warnings).toHaveLength(1);
-    expect(result.warnings[0]).toMatchObject({
-      code: 'rotated-image',
-      blocking: true,
-      objectId: 'O1',
-      layerId: 'L1',
-    });
+    expect(rotated.warnings).toEqual([]);
+    expect(rotated.runs.length).toBeGreaterThan(0);
+    const skewed = imageObjectToolpath(
+      imageObject(10, 10, [1, 0, 0.5, 1, 0, 0]),
+      layer({ dpi: 25.4, algorithm: 'threshold' }),
+      graySource(2, 2, () => 0),
+    );
+    expect(skewed.warnings).toEqual([]);
+    expect(skewed.runs.length).toBeGreaterThan(0);
   });
 
   it('places rows top-down in Y-up bed space with translate + scale', () => {

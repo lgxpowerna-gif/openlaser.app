@@ -8,6 +8,7 @@ import {
   type JobBitmap,
 } from 'libopenlaser/cam/laserpecker';
 import { DEFAULT_IMAGE_SETTINGS } from 'libopenlaser/cam/raster';
+import { multiply, rotationAbout, type Mat2D } from 'libopenlaser/geometry';
 import type { RasterSource } from 'libopenlaser/cam/types';
 import { compileInput, imageObject, layer, profile, project, rectPath, vectorObject } from '../fixtures';
 
@@ -131,6 +132,54 @@ describe('rasterizeJob', () => {
     const b = rasterizeJob(input, 25.4).bitmap!;
     expect([b.left, b.top]).toEqual([2, 0]);
     expect(picture(b)).toEqual(['##..', '##..', '..##', '..##']);
+  });
+
+  it('paints a rotated image and ignores scan angle', () => {
+    const upright: Mat2D = [1, 0, 0, -1, 0, 4];
+    // Top half black, bottom half white. Upright on a top-left bed: top at y = 0.
+    const half: RasterSource = {
+      width: 2,
+      height: 2,
+      data: Uint8ClampedArray.from([0, 0, 0, 255, 0, 0, 0, 255, 255, 255, 255, 255, 255, 255, 255, 255]),
+    };
+    const inputFor = (transform: Mat2D, angle: number) => {
+      const imageLayer = layer({
+        id: 'img',
+        mode: 'image',
+        image: { ...DEFAULT_IMAGE_SETTINGS, algorithm: 'threshold', scanAngle: angle },
+      });
+      return compileInput(project([imageLayer], [imageObject('i', 'img', 'a', 4, 4, transform)]), {
+        profile: lp,
+        assets: new Map([['a', half]]),
+      });
+    };
+    const flat = rasterizeJob(inputFor(upright, 0), 25.4);
+    const angled = rasterizeJob(inputFor(upright, 45), 25.4);
+    // The bitmap is cropped to what burns, so the white half is absent. Angle does not change it.
+    expect(picture(flat.bitmap!)).toEqual(['####', '####']);
+    expect(picture(angled.bitmap!)).toEqual(picture(flat.bitmap!));
+    // 90° about the image centre moves the black top half onto the right.
+    const turned = multiply(rotationAbout(90, 2, 2), upright);
+    const rows = picture(rasterizeJob(inputFor(turned, 0), 25.4).bitmap!);
+    let left = 0;
+    let right = 0;
+    for (const row of rows) {
+      const mid = Math.floor(row.length / 2);
+      left += [...row.slice(0, mid)].filter((c) => c === '#').length;
+      right += [...row.slice(mid)].filter((c) => c === '#').length;
+    }
+    expect(right).toBeGreaterThan(left);
+    expect(left).toBe(0);
+  });
+
+  it('paints a skewed image with the full transform', () => {
+    const img = imageObject('i', 'img', 'a', 4, 4, [1, 0, 0.5, 1, 2, 4]);
+    const input = compileInput(project([images], [img]), { profile: lp, assets: new Map([['a', checker]]) });
+    const { bitmap: b, warnings } = rasterizeJob(input, 25.4);
+    expect(warnings.map((w) => w.code)).not.toContain('skewed-image');
+    expect(b).not.toBeNull();
+    expect(b!.burn.includes(1)).toBe(true);
+    expect(picture(b!)).not.toEqual(['##..', '##..', '..##', '..##']);
   });
 
   it('flips images the design mirrors', () => {
